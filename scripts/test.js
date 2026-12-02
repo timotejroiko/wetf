@@ -63,15 +63,11 @@ test("unsupported Erlang values become null and unsupported map keys omit only t
 		[108, ...u32(1), 97, 7, 106],
 		[116, ...u32(1), ...node, 97, 7]
 	];
-	const fun = [0, ...Array(16).fill(0), ...u32(0), ...u32(captures.length),
-		...node, 97, 0, 97, 0, ...pid, ...captures.flat()];
 	const terms = [
-		...[101, 102, 103, 88, 89, 120].map(type =>
-			[type, ...node, ...Array(type === 101 || type === 102 ? 5 : type === 103 ? 9 : type === 89 ? 8 : 12).fill(0)]),
+		...[101, 102, 89, 120].map(type =>
+			[type, ...node, ...Array(type === 101 || type === 102 ? 5 : type === 89 ? 8 : 12).fill(0)]),
 		...[114, 90].map(type => [type, 0, 2, ...node, ...Array((type === 90 ? 4 : 1) + 8).fill(0)]),
-		[113, ...node, ...node, 97, 0],
 		[117, ...u32(1), ...pid, ...node, 97, 0, 97, 0, 104, 1, 97, 7],
-		[112, ...u32(fun.length + 4), ...fun],
 		[67, ...u32(1), 0, ...node, ...node, ...node, 97, 7]
 	];
 	const unpacker = new Unpacker();
@@ -107,9 +103,42 @@ test("unsupported-term skipping rejects unknown tags but tolerates inconsistent 
 	}
 	const fun = [0, ...Array(16).fill(0), ...u32(0), ...u32(0), ...node, 97, 0, 97, 0,
 		103, ...node, ...Array(9).fill(0)];
+	const decodedFun = {
+		type: "function",
+		arity: 0,
+		uniq: "00".repeat(16),
+		index: 0,
+		module: "n",
+		oldIndex: 0,
+		oldUniq: 0,
+		pid: { type: "pid", node: "n", id: 0, serial: 0, creation: 0 },
+		free: []
+	};
 	for(const size of [0, 28, fun.length + 3, fun.length + 5, 4294967295]) {
-		assert.deepEqual(new Unpacker().unpack(frame([104, 2, 112, ...u32(size), ...fun, 97, 9])), [null, 9]);
+		assert.deepEqual(new Unpacker().unpack(frame([104, 2, 112, ...u32(size), ...fun, 97, 9])), [decodedFun, 9]);
 	}
+});
+
+test("pid, export and fun terms decode to neutral objects", () => {
+	const node = textTerm(119, [110]);
+	const unpacker = new Unpacker();
+	assert.deepEqual(unpacker.unpack(frame([103, ...node, ...u32(1), ...u32(2), 5])), { type: "pid", node: "n", id: 1, serial: 2, creation: 5 });
+	assert.deepEqual(unpacker.unpack(frame([88, ...node, ...u32(1), ...u32(2), ...u32(7)])), { type: "pid", node: "n", id: 1, serial: 2, creation: 7 });
+	assert.deepEqual(unpacker.unpack(frame([113, ...node, ...textTerm(119, [102]), 97, 2])), { type: "export", module: "n", function: "f", arity: 2 });
+	const uniq = Array.from({ length: 16 }, (_, i) => i);
+	const fun = [112, ...u32(0), 2, ...uniq, ...u32(3), ...u32(1), ...node, 97, 0, 97, 0, 103, ...node, ...u32(4), ...u32(5), 0, 97, 9];
+	assert.deepEqual(unpacker.unpack(frame(fun)), {
+		type: "function",
+		arity: 2,
+		uniq: "000102030405060708090a0b0c0d0e0f",
+		index: 3,
+		module: "n",
+		oldIndex: 0,
+		oldUniq: 0,
+		pid: { type: "pid", node: "n", id: 4, serial: 5, creation: 0 },
+		free: [9]
+	});
+	assert.throws(() => unpacker.unpack(frame([112, ...u32(0), 2, ...uniq, ...u32(3), ...u32(5), ...node, 97, 0, 97, 0, 103, ...node, ...u32(4), ...u32(5), 0])), /Truncated ETF payload/);
 });
 
 test("truncated terms cannot read previous packets or cached payloads", () => {

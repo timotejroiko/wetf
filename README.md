@@ -289,7 +289,7 @@ If a custom `atomTable` is defined, it replaces the entire default table. To sim
 
 The Unpacker currently cannot unpack the following ETF types:
 
-`Distribution Header`, `ATOM_CACHE_REF`, `PORT_EXT`, `NEW_PORT_EXT`, `V4_PORT_EXT`, `PID_EXT`, `NEW_PID_EXT`, `REFERENCE_EXT`, `NEW_REFERENCE_EXT`, `NEWER_REFERENCE_EXT`, `FUN_EXT`, `NEW_FUN_EXT`, `EXPORT_EXT`, `RECORD_EXT`
+`Distribution Header`, `ATOM_CACHE_REF`, `PORT_EXT`, `NEW_PORT_EXT`, `V4_PORT_EXT`, `REFERENCE_EXT`, `NEW_REFERENCE_EXT`, `NEWER_REFERENCE_EXT`, `FUN_EXT`, `RECORD_EXT`
 
 The Unpacker will attempt to skip decoding these values if possible and continue normally.
 
