@@ -414,6 +414,72 @@ export class Unpacker {
 				}
 				return obj;
 			}
+
+		case 103:
+		case 88:
+			{
+				const node = this._loop();
+				const id = this._v.getUint32(this._i);
+				const serial = this._v.getUint32(this._i + 4);
+				const creation = type === 103 ? this._d[this._i + 8] : this._v.getUint32(this._i + 8);
+				this._i += type === 103 ? 9 : 12;
+				return {
+					type: "pid",
+					node: node,
+					id: id,
+					serial: serial,
+					creation: creation
+				};
+			}
+
+		case 113:
+			{
+				const moduleName = this._loop();
+				const functionName = this._loop();
+				const arity = this._loop();
+				return {
+					type: "export",
+					module: moduleName,
+					function: functionName,
+					arity: arity
+				};
+			}
+
+		case 112:
+			{
+				this._i += 4;
+				const arity = this._d[this._i++];
+				if (this._end - this._i < 16) {
+					throw new RangeError("Truncated ETF payload");
+				}
+				const uniq = Array.from(this._d.subarray(this._i, this._i + 16), byte => byte.toString(16).padStart(2, "0")).join("");
+				this._i += 16;
+				const index = this._v.getUint32(this._i);
+				const count = this._v.getUint32(this._i + 4);
+				this._i += 8;
+				const moduleName = this._loop();
+				const oldIndex = this._loop();
+				const oldUniq = this._loop();
+				const pid = this._loop();
+				if (count > this._end - this._i) {
+					throw new RangeError("Truncated ETF payload");
+				}
+				const free = Array(count);
+				for (let i = 0; i < count; i++) {
+					free[i] = this._loop();
+				}
+				return {
+					type: "function",
+					arity: arity,
+					uniq: uniq,
+					index: index,
+					module: moduleName,
+					oldIndex: oldIndex,
+					oldUniq: oldUniq,
+					pid: pid,
+					free: free
+				};
+			}
 		}
 		return this._skip(type);
 	}
